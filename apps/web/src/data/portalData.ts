@@ -24,6 +24,8 @@ export type RecordCategory =
 
 export interface MedicalDocument {
   id: string;
+  releaseId?: string;
+  sourceVersion?: number;
   documentName: string;
   category: RecordCategory;
   hospitalId: string;
@@ -34,6 +36,82 @@ export interface MedicalDocument {
   source: 'Digital PDF' | 'Hospital EHR' | 'Lab System' | 'Scanned OCR';
   verificationStatus: 'Verified' | 'Pending Review';
   summary: string;
+}
+
+export interface PortalLink {
+  id: string;
+  hospitalId: string;
+  hospitalName: string;
+  status: 'ACTIVE' | 'REVOKED' | 'SUSPENDED';
+  displayName: string;
+  mrn: string;
+  verifiedAt: string;
+  version: number;
+}
+
+export interface EncounterSummary {
+  id: string;
+  hospitalId: string;
+  hospitalName: string;
+  status: 'DISCHARGED' | 'OUTPATIENT';
+  admittedAt: string;
+  clinician: string;
+  summary: string;
+}
+
+export interface SharingGrant {
+  id: string;
+  type: 'REFERRAL' | 'CONTINUITY_OF_CARE';
+  status: 'ACTIVE' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'REVOKED';
+  recipient: string;
+  scope: string[];
+  purpose: string;
+  expiresAt: string;
+  version: number;
+}
+
+export interface CaregiverGrant {
+  id: string;
+  recipientEmail: string;
+  relationship: string;
+  authorityBasis: 'PATIENT_CONSENT' | 'INSTITUTIONAL_PROXY';
+  scope: string[];
+  status: 'PENDING' | 'ACTIVE' | 'REVOKED' | 'EXPIRED' | 'REJECTED';
+  expiresAt: string;
+  reason: string;
+  version: number;
+}
+
+export interface CorrectionRequest {
+  id: string;
+  category: 'DEMOGRAPHICS' | 'CLINICAL_RECORD' | 'ALLERGY' | 'MEDICATION';
+  targetId: string;
+  targetLabel: string;
+  description: string;
+  status: 'OPEN' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED' | 'RESOLVED';
+  version: number;
+  createdAt: string;
+}
+
+export interface PatientUploadedDocument {
+  id: string;
+  title: string;
+  category: RecordCategory;
+  reportedHospitalName: string;
+  documentDate: string;
+  description: string;
+  status: 'PENDING_REVIEW' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN';
+  version: number;
+}
+
+export interface PortalNotification {
+  id: string;
+  notificationType: string;
+  title: string;
+  genericMessage: string;
+  targetRoute: NavSectionId;
+  timestamp: string;
+  readAt: string | null;
 }
 
 export interface PrescriptionItem {
@@ -286,5 +364,123 @@ export const PRESCRIPTIONS: PrescriptionItem[] = [
     dosage: '1 tablet once nightly',
     instructions: 'Short 7-day supportive course completed without adverse reactions.',
     refillsRemaining: 0,
+  },
+];
+
+export const PORTAL_LINKS: PortalLink[] = [
+  {
+    id: 'plink_01',
+    hospitalId: 'greenfield',
+    hospitalName: 'Greenfield Medical Centre',
+    status: 'ACTIVE',
+    displayName: 'Aarav Mehta',
+    mrn: 'MRN-GF-001',
+    verifiedAt: '20 Oct 2026',
+    version: 1,
+  },
+  {
+    id: 'plink_02',
+    hospitalId: 'st-judes',
+    hospitalName: 'St. Jude Community Hospital',
+    status: 'ACTIVE',
+    displayName: 'Aarav Mehta',
+    mrn: 'MRN-SJ-042',
+    verifiedAt: '05 Nov 2026',
+    version: 1,
+  },
+];
+
+export const ENCOUNTER_SUMMARIES: EncounterSummary[] = [
+  {
+    id: 'enc_01',
+    hospitalId: 'greenfield',
+    hospitalName: 'Greenfield Medical Centre',
+    status: 'OUTPATIENT',
+    admittedAt: '20 Nov 2026 · 09:00',
+    clinician: 'Dr. Neha Rao',
+    summary: 'Released outpatient consultation summary. Vitals stable; seasonal pollen allergy documented.',
+  },
+  {
+    id: 'enc_02',
+    hospitalId: 'greenfield',
+    hospitalName: 'Greenfield Medical Centre',
+    status: 'DISCHARGED',
+    admittedAt: '15 Nov 2026 · 14:30',
+    clinician: 'Dr. Neha Rao',
+    summary: 'Short-stay observation discharge summary released. Follow-up scheduled in 2 weeks.',
+  },
+];
+
+export const INITIAL_SHARING_GRANTS: SharingGrant[] = [
+  {
+    id: 'grant_01',
+    type: 'REFERRAL',
+    status: 'ACTIVE',
+    recipient: 'St. Jude Community Hospital',
+    scope: ['DISCHARGE_SUMMARY', 'LAB_REPORTS'],
+    purpose: 'CONTINUITY_OF_CARE',
+    expiresAt: '31 Dec 2026',
+    version: 1,
+  },
+];
+
+export const INITIAL_CAREGIVER_GRANTS: CaregiverGrant[] = [
+  {
+    id: 'cg_01',
+    recipientEmail: 'caregiver@example.test',
+    relationship: 'Spouse',
+    authorityBasis: 'PATIENT_CONSENT',
+    scope: ['RELEASED_SUMMARIES'],
+    status: 'PENDING',
+    expiresAt: '31 Dec 2026',
+    reason: 'Patient requested support',
+    version: 1,
+  },
+];
+
+export const INITIAL_CORRECTION_REQUESTS: CorrectionRequest[] = [
+  {
+    id: 'cor_01',
+    category: 'DEMOGRAPHICS',
+    targetId: 'DEMO-001',
+    targetLabel: 'Patient Health Profile',
+    description: 'Confirm emergency contact phone number formatting.',
+    status: 'OPEN',
+    version: 1,
+    createdAt: '19 Nov 2026',
+  },
+];
+
+export const INITIAL_UPLOADED_DOCUMENTS: PatientUploadedDocument[] = [
+  {
+    id: 'up_01',
+    title: 'Prior Eye Clinic Prescription',
+    category: 'Other Documents',
+    reportedHospitalName: 'City Vision Clinic',
+    documentDate: '2026-10-12',
+    description: 'Submitted for clinician verification before release.',
+    status: 'PENDING_REVIEW',
+    version: 1,
+  },
+];
+
+export const PORTAL_NOTIFICATIONS: PortalNotification[] = [
+  {
+    id: 'notif-1',
+    notificationType: 'RECORD_RELEASE',
+    title: 'New released summary available in your portal',
+    genericMessage: 'A new verified document has been released to your account.',
+    targetRoute: 'medical-records',
+    timestamp: '20 Nov 2026 · 09:15',
+    readAt: null,
+  },
+  {
+    id: 'notif-2',
+    notificationType: 'CAREGIVER_GRANT',
+    title: 'Caregiver access invitation status updated',
+    genericMessage: 'Check Family & Caregivers for current grant status.',
+    targetRoute: 'family-caregivers',
+    timestamp: '19 Nov 2026 · 16:40',
+    readAt: null,
   },
 ];

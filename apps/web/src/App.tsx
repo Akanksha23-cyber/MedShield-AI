@@ -29,14 +29,25 @@ import {
 } from './components/Icons';
 import { QrCodeSvg } from './components/QrCodeSvg';
 import {
+  ENCOUNTER_SUMMARIES,
   HOSPITALS,
+  INITIAL_CAREGIVER_GRANTS,
+  INITIAL_CORRECTION_REQUESTS,
+  INITIAL_SHARING_GRANTS,
+  INITIAL_UPLOADED_DOCUMENTS,
   MEDICAL_DOCUMENTS,
   PATIENT_PROFILE,
+  PORTAL_LINKS,
+  PORTAL_NOTIFICATIONS,
   PRESCRIPTIONS,
+  type CaregiverGrant,
+  type CorrectionRequest,
   type MedicalDocument,
   type NavSectionId,
+  type PatientUploadedDocument,
   type PrescriptionItem,
   type RecordCategory,
+  type SharingGrant,
 } from './data/portalData';
 
 type NavItem = {
@@ -60,27 +71,27 @@ const NAV_GROUPS: NavGroup[] = [
     heading: 'MY HEALTH',
     items: [
       { id: 'medical-records', label: 'Medical Records', icon: RecordsIcon },
-      { id: 'lab-reports', label: 'Lab Reports', icon: FlaskIcon, soon: true },
+      { id: 'lab-reports', label: 'Lab Reports', icon: FlaskIcon },
       { id: 'medications', label: 'Medications', icon: PillIcon },
-      { id: 'health-vitals', label: 'Health Vitals', icon: VitalsIcon, soon: true },
-      { id: 'hospital-visits', label: 'Hospital Visits', icon: HospitalIcon, soon: true },
-      { id: 'discharge-summaries', label: 'Discharge Summaries', icon: DischargeIcon, soon: true },
+      { id: 'health-vitals', label: 'Health Vitals', icon: VitalsIcon },
+      { id: 'hospital-visits', label: 'Hospital Visits', icon: HospitalIcon },
+      { id: 'discharge-summaries', label: 'Discharge Summaries', icon: DischargeIcon },
     ],
   },
   {
     heading: 'CONNECTED CARE',
     items: [
-      { id: 'referrals', label: 'Referrals', icon: HeartIcon, soon: true },
+      { id: 'referrals', label: 'Referrals', icon: HeartIcon },
       { id: 'ai-assistant', label: 'AI Health Assistant', icon: SparklesIcon, soon: true },
-      { id: 'family-caregivers', label: 'Family & Caregivers', icon: UsersIcon, soon: true },
+      { id: 'family-caregivers', label: 'Family & Caregivers', icon: UsersIcon },
     ],
   },
   {
     heading: 'ACCOUNT & PREFERENCES',
     items: [
-      { id: 'privacy-consent', label: 'Privacy & Consent', icon: ShieldCheckIcon, soon: true },
-      { id: 'settings', label: 'Settings', icon: SettingsIcon, soon: true },
-      { id: 'help-support', label: 'Help & Support', icon: HelpIcon, soon: true },
+      { id: 'privacy-consent', label: 'Privacy & Consent', icon: ShieldCheckIcon },
+      { id: 'settings', label: 'Settings', icon: SettingsIcon },
+      { id: 'help-support', label: 'Help & Support', icon: HelpIcon },
     ],
   },
 ];
@@ -136,6 +147,48 @@ export function App() {
   const [selectedRx, setSelectedRx] = useState<PrescriptionItem | null>(null);
   const [modalNotice, setModalNotice] = useState<'upload' | 'share' | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [downloadTicket, setDownloadTicket] = useState<{ releaseId: string; ticket: string; expiresIn: number } | null>(null);
+
+  // M04A Patient Portal State (links, sharing, caregivers, corrections, uploads, notifications)
+  const [notifications, setNotifications] = useState(PORTAL_NOTIFICATIONS);
+  const [portalLinks, setPortalLinks] = useState(PORTAL_LINKS);
+  const [sharingGrants, setSharingGrants] = useState<SharingGrant[]>(INITIAL_SHARING_GRANTS);
+  const [shareRecipient, setShareRecipient] = useState('St. Jude Community Hospital');
+  const [sharePurpose, setSharePurpose] = useState('CONTINUITY_OF_CARE');
+
+  const [caregiverGrants, setCaregiverGrants] = useState<CaregiverGrant[]>(INITIAL_CAREGIVER_GRANTS);
+  const [caregiverEmail, setCaregiverEmail] = useState('');
+  const [caregiverRelationship, setCaregiverRelationship] = useState('Spouse');
+  const [caregiverScope, setCaregiverScope] = useState('RELEASED_SUMMARIES');
+  const [caregiverExpiry, setCaregiverExpiry] = useState('2026-12-31');
+
+  const [uploadedDocs, setUploadedDocs] = useState<PatientUploadedDocument[]>(INITIAL_UPLOADED_DOCUMENTS);
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadCategory, setUploadCategory] = useState<RecordCategory>('Other Documents');
+  const [uploadHospital, setUploadHospital] = useState('');
+
+  const [correctionRequests, setCorrectionRequests] = useState<CorrectionRequest[]>(INITIAL_CORRECTION_REQUESTS);
+  const [correctionModal, setCorrectionModal] = useState<{
+    category: 'DEMOGRAPHICS' | 'CLINICAL_RECORD' | 'ALLERGY' | 'MEDICATION';
+    targetId: string;
+    targetLabel: string;
+  } | null>(null);
+  const [correctionDescription, setCorrectionDescription] = useState('');
+  const [genericAlertsOnly, setGenericAlertsOnly] = useState(true);
+  const [supportTickets, setSupportTickets] = useState<
+    { id: string; subject: string; category: string; status: 'OPEN' | 'RESOLVED'; createdAt: string }[]
+  >([
+    {
+      id: 'sup_01',
+      subject: 'Linking St. Jude Community Hospital record',
+      category: 'PORTAL_LINK',
+      status: 'RESOLVED',
+      createdAt: '05 Nov 2026',
+    },
+  ]);
+  const [ticketSubject, setTicketSubject] = useState('');
+  const [ticketCategory, setTicketCategory] = useState('PORTAL_ACCESS');
 
   useEffect(() => {
     const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
@@ -307,15 +360,61 @@ export function App() {
               <span>{themeMode.charAt(0).toUpperCase() + themeMode.slice(1)} ⌄</span>
             </button>
 
-            <button
-              type="button"
-              aria-label="Notifications"
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#4b5563] transition-colors hover:bg-[#f3f5f4] dark:text-[#cbd5d0] dark:hover:bg-[#192420]">
-              <BellIcon className="h-4 w-4" />
-              <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#059669] text-[10px] font-bold text-white">
-                2
-              </span>
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Notifications"
+                onClick={() => setShowNotifications((v) => !v)}
+                className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#4b5563] transition-colors hover:bg-[#f3f5f4] dark:text-[#cbd5d0] dark:hover:bg-[#192420]">
+                <BellIcon className="h-4 w-4" />
+                {notifications.some((n) => !n.readAt) && (
+                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#059669] text-[10px] font-bold text-white">
+                    {notifications.filter((n) => !n.readAt).length}
+                  </span>
+                )}
+              </button>
+
+              {showNotifications && (
+                <div className="absolute right-0 top-10 z-30 w-80 rounded-2xl border border-[#e5e9e7] bg-white p-4 shadow-lg dark:border-[#24332d] dark:bg-[#111917]">
+                  <div className="flex items-center justify-between border-b border-[#eef1ef] pb-2.5 dark:border-[#24332d]">
+                    <span className="text-xs font-bold text-[#111827] dark:text-white">Portal Notifications</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowNotifications(false)}
+                      className="text-[11px] font-medium text-[#6b7280] hover:text-[#111827] dark:text-[#9ca3af]">
+                      Close
+                    </button>
+                  </div>
+                  <div className="mt-2 divide-y divide-[#eef1ef] dark:divide-[#202d28]">
+                    {notifications.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => {
+                          setNotifications((prev) =>
+                            prev.map((item) =>
+                              item.id === n.id ? { ...item, readAt: new Date().toISOString() } : item,
+                            ),
+                          );
+                          setActiveSection(n.targetRoute);
+                          setShowNotifications(false);
+                        }}
+                        className="w-full py-2.5 text-left transition-colors hover:bg-[#f7f9f8] dark:hover:bg-[#192420]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-[#111827] dark:text-white">{n.title}</span>
+                          {!n.readAt && <span className="h-2 w-2 shrink-0 rounded-full bg-[#059669]" />}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[#6b7280] dark:text-[#9ca3af]">{n.genericMessage}</div>
+                        <div className="mt-0.5 text-[10px] text-[#9ca3af]">{n.timestamp}</div>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 border-t border-[#eef1ef] pt-2 text-[10px] text-[#6b7280] dark:border-[#24332d] dark:text-[#9ca3af]">
+                    Generic alerts only — sensitive clinical details are never shown on lock screens.
+                  </p>
+                </div>
+              )}
+            </div>
 
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#dff5ea] text-xs font-bold text-[#047857] dark:bg-[#12382a] dark:text-[#34d399]">
               {PATIENT_PROFILE.initials}
@@ -434,7 +533,22 @@ export function App() {
               <section className="rounded-2xl border border-[#e5e9e7] bg-white p-5 dark:border-[#24332d] dark:bg-[#111917]">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
                   <h2 className="text-sm font-bold text-[#111827] dark:text-white">Patient Health Profile</h2>
-                  <span className="text-xs text-[#6b7280] dark:text-[#9ca3af]">{PATIENT_PROFILE.updatedAt}</span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-[#6b7280] dark:text-[#9ca3af]">{PATIENT_PROFILE.updatedAt}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCorrectionDescription('');
+                        setCorrectionModal({
+                          category: 'DEMOGRAPHICS',
+                          targetId: PATIENT_PROFILE.patientId,
+                          targetLabel: 'Patient Health Profile',
+                        });
+                      }}
+                      className="text-xs font-semibold text-[#047857] hover:underline dark:text-[#34d399]">
+                      Request correction
+                    </button>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
                   <div>
@@ -845,24 +959,693 @@ export function App() {
               <div>
                 <h1 className="text-3xl font-bold tracking-tight text-[#111827] dark:text-white">Dashboard</h1>
                 <p className="mt-1 text-sm text-[#4b5563] dark:text-[#9ca3af]">
-                  Welcome back, {PATIENT_PROFILE.name}.
+                  Welcome back, {PATIENT_PROFILE.name}. Showing verified released records only.
                 </p>
               </div>
+
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <div className="rounded-2xl border border-[#e5e9e7] bg-white p-4 dark:border-[#24332d] dark:bg-[#111917]">
+                  <div className="text-xs text-[#6b7280] dark:text-[#9ca3af]">Released Reports</div>
+                  <div className="mt-1 text-2xl font-bold text-[#111827] dark:text-white">{reportsCount}</div>
+                </div>
+                <div className="rounded-2xl border border-[#e5e9e7] bg-white p-4 dark:border-[#24332d] dark:bg-[#111917]">
+                  <div className="text-xs text-[#6b7280] dark:text-[#9ca3af]">Released Summaries</div>
+                  <div className="mt-1 text-2xl font-bold text-[#111827] dark:text-white">
+                    {ENCOUNTER_SUMMARIES.length}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-[#e5e9e7] bg-white p-4 dark:border-[#24332d] dark:bg-[#111917]">
+                  <div className="text-xs text-[#6b7280] dark:text-[#9ca3af]">Open Correction Requests</div>
+                  <div className="mt-1 text-2xl font-bold text-[#111827] dark:text-white">
+                    {correctionRequests.filter((c) => c.status === 'OPEN').length}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-[#e5e9e7] bg-white p-4 dark:border-[#24332d] dark:bg-[#111917]">
+                  <div className="text-xs text-[#6b7280] dark:text-[#9ca3af]">Verified Portal Links</div>
+                  <div className="mt-1 text-2xl font-bold text-[#111827] dark:text-white">
+                    {portalLinks.filter((l) => l.status === 'ACTIVE').length}
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <button
                   type="button"
                   onClick={() => setActiveSection('medical-records')}
                   className="rounded-2xl border border-[#e5e9e7] bg-white p-5 text-left transition-colors hover:border-[#059669] dark:border-[#24332d] dark:bg-[#111917]">
                   <div className="text-xs font-medium text-[#6b7280] dark:text-[#9ca3af]">My Medical Records</div>
-                  <div className="mt-1 text-2xl font-bold text-[#111827] dark:text-white">{MEDICAL_DOCUMENTS.length} records</div>
+                  <div className="mt-1 text-2xl font-bold text-[#111827] dark:text-white">
+                    {MEDICAL_DOCUMENTS.length} records
+                  </div>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveSection('medications')}
                   className="rounded-2xl border border-[#e5e9e7] bg-white p-5 text-left transition-colors hover:border-[#059669] dark:border-[#24332d] dark:bg-[#111917]">
                   <div className="text-xs font-medium text-[#6b7280] dark:text-[#9ca3af]">Medications</div>
-                  <div className="mt-1 text-2xl font-bold text-[#111827] dark:text-white">{PRESCRIPTIONS.length} prescriptions</div>
+                  <div className="mt-1 text-2xl font-bold text-[#111827] dark:text-white">
+                    {PRESCRIPTIONS.length} prescriptions
+                  </div>
                 </button>
+              </div>
+
+              <section className="rounded-2xl border border-[#e5e9e7] bg-white p-5 dark:border-[#24332d] dark:bg-[#111917]">
+                <h2 className="text-sm font-bold text-[#111827] dark:text-white">Released Encounter Summaries</h2>
+                <p className="mt-0.5 text-xs text-[#6b7280] dark:text-[#9ca3af]">
+                  Signed encounter summaries released to your portal link (raw internal notes are never exposed).
+                </p>
+                <div className="mt-3 divide-y divide-[#eef1ef] dark:divide-[#202d28]">
+                  {ENCOUNTER_SUMMARIES.map((enc) => (
+                    <div key={enc.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-1 last:pb-0">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-[#111827] dark:text-white">{enc.hospitalName}</span>
+                          <span className="rounded-full bg-[#eaf7f0] px-2 py-0.5 text-[10px] font-semibold text-[#047857] dark:bg-[#12382a] dark:text-[#34d399]">
+                            {enc.status}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[#6b7280] dark:text-[#9ca3af]">
+                          {enc.clinician} · {enc.admittedAt} · {enc.id}
+                        </div>
+                        <p className="mt-1 text-xs text-[#4b5563] dark:text-[#cbd5d0]">{enc.summary}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* FAMILY & CAREGIVERS VIEW */}
+          {activeSection === 'family-caregivers' && (
+            <div className="flex flex-col gap-5">
+              <div>
+                <h1 className="text-3xl font-bold tracking-tight text-[#111827] dark:text-white">
+                  Family &amp; Caregivers
+                </h1>
+                <p className="mt-1 text-sm text-[#4b5563] dark:text-[#9ca3af]">
+                  Manage scoped caregiver access grants. Separate grants are issued per caregiver — never share your password.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+                <section className="rounded-2xl border border-[#e5e9e7] bg-white p-6 lg:col-span-7 dark:border-[#24332d] dark:bg-[#111917]">
+                  <h2 className="text-base font-bold text-[#111827] dark:text-white">Caregiver Access Grants</h2>
+                  <p className="mt-0.5 text-xs text-[#6b7280] dark:text-[#9ca3af]">
+                    {caregiverGrants.filter((g) => g.status !== 'REVOKED').length} active or pending ·{' '}
+                    {caregiverGrants.filter((g) => g.status === 'REVOKED').length} revoked
+                  </p>
+                  <div className="mt-4 divide-y divide-[#eef1ef] dark:divide-[#202d28]">
+                    {caregiverGrants.map((grant) => (
+                      <div key={grant.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-1 last:pb-0">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-[#111827] dark:text-white">
+                              {grant.recipientEmail}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                grant.status === 'REVOKED'
+                                  ? 'bg-[#f1f5f3] text-[#4b5563] dark:bg-[#1f2c27] dark:text-[#cbd5d0]'
+                                  : 'bg-[#eaf7f0] text-[#047857] dark:bg-[#12382a] dark:text-[#34d399]'
+                              }`}>
+                              {grant.status}
+                            </span>
+                          </div>
+                          <div className="mt-1 text-[11px] text-[#6b7280] dark:text-[#9ca3af]">
+                            {grant.relationship} ({grant.authorityBasis}) · Scope: {grant.scope.join(', ')} · Expires: {grant.expiresAt} · v{grant.version}
+                          </div>
+                        </div>
+                        {grant.status !== 'REVOKED' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCaregiverGrants((prev) =>
+                                prev.map((g) => (g.id === grant.id ? { ...g, status: 'REVOKED', version: g.version + 1 } : g)),
+                              )
+                            }
+                            className="rounded-lg border border-[#d7deda] px-3 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#f3f5f4] dark:border-[#2a3b34] dark:text-[#cbd5d0]">
+                            Revoke
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="rounded-2xl border border-[#e5e9e7] bg-white p-6 lg:col-span-5 dark:border-[#24332d] dark:bg-[#111917]">
+                  <h2 className="text-sm font-bold text-[#111827] dark:text-white">Grant Caregiver Access</h2>
+                  <p className="mt-1 text-xs text-[#6b7280] dark:text-[#9ca3af]">
+                    Minors or patients without capacity require institutional proxy review.
+                  </p>
+                  <form
+                    className="mt-4 flex flex-col gap-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!caregiverEmail.trim()) return;
+                      setCaregiverGrants((prev) => [
+                        {
+                          id: `cg_0${prev.length + 1}`,
+                          recipientEmail: caregiverEmail.trim(),
+                          relationship: caregiverRelationship,
+                          authorityBasis: 'PATIENT_CONSENT',
+                          scope: [caregiverScope],
+                          status: 'PENDING',
+                          expiresAt: caregiverExpiry,
+                          reason: 'Patient requested support',
+                          version: 1,
+                        },
+                        ...prev,
+                      ]);
+                      setCaregiverEmail('');
+                    }}>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-[#6b7280]">Caregiver email</label>
+                      <input
+                        type="email"
+                        required
+                        value={caregiverEmail}
+                        onChange={(e) => setCaregiverEmail(e.target.value)}
+                        placeholder="caregiver@example.test"
+                        className="h-9 w-full rounded-xl border border-[#d7deda] bg-white px-3 text-xs text-[#111827] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-[#6b7280]">Relationship</label>
+                      <select
+                        value={caregiverRelationship}
+                        onChange={(e) => setCaregiverRelationship(e.target.value)}
+                        className="h-9 w-full rounded-xl border border-[#d7deda] bg-white px-3 text-xs text-[#111827] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-white">
+                        <option value="Spouse">Spouse</option>
+                        <option value="Parent">Parent</option>
+                        <option value="Adult Child">Adult Child</option>
+                        <option value="Legal Guardian">Legal Guardian</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-[#6b7280]">Access scope</label>
+                      <select
+                        value={caregiverScope}
+                        onChange={(e) => setCaregiverScope(e.target.value)}
+                        className="h-9 w-full rounded-xl border border-[#d7deda] bg-white px-3 text-xs text-[#111827] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-white">
+                        <option value="RELEASED_SUMMARIES">Released Summaries Only</option>
+                        <option value="RELEASED_RECORDS">All Released Records</option>
+                        <option value="MEDICATIONS">Medications View</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-[#6b7280]">Expiry date</label>
+                      <input
+                        type="date"
+                        value={caregiverExpiry}
+                        onChange={(e) => setCaregiverExpiry(e.target.value)}
+                        className="h-9 w-full rounded-xl border border-[#d7deda] bg-white px-3 text-xs text-[#111827] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-white"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="mt-1 rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white hover:bg-[#047857]">
+                      Send Caregiver Invitation
+                    </button>
+                  </form>
+                </section>
+              </div>
+            </div>
+          )}
+
+          {/* PRIVACY & CONSENT VIEW */}
+          {activeSection === 'privacy-consent' && (
+            <div className="flex flex-col gap-5">
+              <div>
+                <h1 className="text-3xl font-bold tracking-tight text-[#111827] dark:text-white">
+                  Privacy &amp; Consent
+                </h1>
+                <p className="mt-1 text-sm text-[#4b5563] dark:text-[#9ca3af]">
+                  Verified hospital links, external sharing grants, and versioned record correction requests.
+                </p>
+              </div>
+
+              <section className="rounded-2xl border border-[#e5e9e7] bg-white p-6 dark:border-[#24332d] dark:bg-[#111917]">
+                <h2 className="text-sm font-bold text-[#111827] dark:text-white">Verified Hospital Portal Links</h2>
+                <p className="mt-0.5 text-xs text-[#6b7280] dark:text-[#9ca3af]">
+                  Each hospital link requires independent intake identity verification. Wristband QR or national ID numbers are never used as login credentials.
+                </p>
+                <div className="mt-4 divide-y divide-[#eef1ef] dark:divide-[#202d28]">
+                  {portalLinks.map((link) => (
+                    <div key={link.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-0">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-[#111827] dark:text-white">{link.hospitalName}</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              link.status === 'ACTIVE'
+                                ? 'bg-[#eaf7f0] text-[#047857] dark:bg-[#12382a] dark:text-[#34d399]'
+                                : 'bg-[#f1f5f3] text-[#4b5563] dark:bg-[#1f2c27] dark:text-[#cbd5d0]'
+                            }`}>
+                            {link.status}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[#6b7280] dark:text-[#9ca3af]">
+                          Link ID: {link.id} · Local MRN: {link.mrn} · Verified {link.verifiedAt}
+                        </div>
+                      </div>
+                      {link.status === 'ACTIVE' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPortalLinks((prev) =>
+                              prev.map((l) => (l.id === link.id ? { ...l, status: 'REVOKED' } : l)),
+                            )
+                          }
+                          className="rounded-lg border border-[#d7deda] px-3 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#f3f5f4] dark:border-[#2a3b34] dark:text-[#cbd5d0]">
+                          Revoke Link
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-[#e5e9e7] bg-white p-6 dark:border-[#24332d] dark:bg-[#111917]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-bold text-[#111827] dark:text-white">Correction &amp; Amendment Requests</h2>
+                    <p className="mt-0.5 text-xs text-[#6b7280] dark:text-[#9ca3af]">
+                      Requests are reviewed via versioned amendment; signed clinical records are never destructively overwritten.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCorrectionDescription('');
+                      setCorrectionModal({
+                        category: 'DEMOGRAPHICS',
+                        targetId: PATIENT_PROFILE.patientId,
+                        targetLabel: 'Patient Health Profile',
+                      });
+                    }}
+                    className="rounded-xl border border-[#d7deda] bg-white px-3.5 py-2 text-xs font-semibold text-[#374151] hover:bg-[#f7f9f8] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-[#cbd5d0]">
+                    New Request
+                  </button>
+                </div>
+                <div className="mt-4 divide-y divide-[#eef1ef] dark:divide-[#202d28]">
+                  {correctionRequests.map((req) => (
+                    <div key={req.id} className="py-3 first:pt-1 last:pb-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-[#111827] dark:text-white">{req.targetLabel}</span>
+                        <span className="rounded-full bg-[#eaf7f0] px-2 py-0.5 text-[10px] font-semibold text-[#047857] dark:bg-[#12382a] dark:text-[#34d399]">
+                          {req.status}
+                        </span>
+                        <span className="text-[11px] text-[#6b7280]">
+                          {req.category} · v{req.version}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-[#4b5563] dark:text-[#cbd5d0]">{req.description}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* LAB REPORTS VIEW */}
+          {activeSection === 'lab-reports' && (
+            <div className="flex flex-col gap-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h1 className="text-3xl font-bold tracking-tight text-[#111827] dark:text-white">Lab Reports</h1>
+                  <p className="mt-1 text-sm text-[#4b5563] dark:text-[#9ca3af]">
+                    Verified laboratory panels and diagnostic imaging released to your portal.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUploadCategory('Lab Reports');
+                    setModalNotice('upload');
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#d7deda] bg-white px-3.5 py-2 text-xs font-semibold text-[#374151] transition-colors hover:bg-[#f7f9f8] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-[#cbd5d0]">
+                  <UploadIcon className="h-3.5 w-3.5" />
+                  <span>Upload Document</span>
+                </button>
+              </div>
+              <section className="rounded-2xl border border-[#e5e9e7] bg-white p-6 dark:border-[#24332d] dark:bg-[#111917]">
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h2 className="text-base font-bold text-[#111827] dark:text-white">Released Lab &amp; Imaging Reports</h2>
+                    <p className="mt-0.5 text-xs text-[#6b7280] dark:text-[#9ca3af]">
+                      {reportsCount} verified reports · Signed revisions only
+                    </p>
+                  </div>
+                </div>
+                <div className="divide-y divide-[#eef1ef] dark:divide-[#202d28]">
+                  {uploadedDocs
+                    .filter((d) => d.category === 'Lab Reports' || d.category === 'Imaging & Scans')
+                    .map((doc) => (
+                      <div key={doc.id} className="flex flex-wrap items-center justify-between gap-4 py-3.5 first:pt-1">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-semibold text-[#111827] dark:text-white">{doc.title}</span>
+                            <span className="rounded-full bg-[#f1f5f3] px-2 py-0.5 text-[10px] font-semibold text-[#4b5563] dark:bg-[#1f2c27] dark:text-[#cbd5d0]">
+                              {doc.status}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 text-xs text-[#6b7280] dark:text-[#9ca3af]">
+                            Patient Upload · {doc.reportedHospitalName || 'External'} · {doc.documentDate}
+                          </div>
+                          <p className="mt-1 text-xs text-[#4b5563] dark:text-[#cbd5d0]">{doc.description}</p>
+                        </div>
+                      </div>
+                    ))}
+                  {MEDICAL_DOCUMENTS.filter(
+                    (d) => d.category === 'Lab Reports' || d.category === 'Imaging & Scans',
+                  ).map((doc) => (
+                    <div key={doc.id} className="flex flex-wrap items-center justify-between gap-4 py-3.5 first:pt-1 last:pb-0">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-[#111827] dark:text-white">{doc.documentName}</span>
+                          <span className="rounded-full bg-[#eaf7f0] px-2 py-0.5 text-[10px] font-semibold text-[#047857] dark:bg-[#12382a] dark:text-[#34d399]">
+                            {doc.verificationStatus}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-xs text-[#6b7280] dark:text-[#9ca3af]">
+                          {doc.doctor} · {doc.hospitalName} · {doc.dateLabel} · {doc.source}
+                        </div>
+                        <p className="mt-1 text-xs text-[#4b5563] dark:text-[#cbd5d0]">{doc.summary}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDoc(doc)}
+                        className="rounded-lg border border-[#d7deda] bg-white px-3 py-1.5 text-xs font-medium text-[#111827] hover:bg-[#f7f9f8] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-white">
+                        View &amp; Download
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* HEALTH VITALS VIEW */}
+          {activeSection === 'health-vitals' && (
+            <div className="flex flex-col gap-5">
+              <div>
+                <h1 className="text-3xl font-bold tracking-tight text-[#111827] dark:text-white">Health Vitals</h1>
+                <p className="mt-1 text-sm text-[#4b5563] dark:text-[#9ca3af]">
+                  Clinician-verified vital sign observations released from your latest visit (raw live device telemetry is not exposed).
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {[
+                  { label: 'Blood Pressure', value: '118 / 76 mmHg', note: 'Normal · Sitting' },
+                  { label: 'Heart Rate', value: '72 bpm', note: 'Regular sinus rhythm' },
+                  { label: 'Oxygen Saturation (SpO₂)', value: '98%', note: 'Room air' },
+                  { label: 'Temperature', value: '36.7 °C', note: 'Oral · Afebrile' },
+                ].map((v) => (
+                  <div key={v.label} className="rounded-2xl border border-[#e5e9e7] bg-white p-4 dark:border-[#24332d] dark:bg-[#111917]">
+                    <div className="text-xs text-[#6b7280] dark:text-[#9ca3af]">{v.label}</div>
+                    <div className="mt-2 text-2xl font-bold text-[#111827] dark:text-white">{v.value}</div>
+                    <div className="mt-1 text-[11px] font-medium text-[#047857] dark:text-[#34d399]">{v.note}</div>
+                  </div>
+                ))}
+              </div>
+              <section className="rounded-2xl border border-[#e5e9e7] bg-white p-5 dark:border-[#24332d] dark:bg-[#111917]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-bold text-[#111827] dark:text-white">Observation Provenance</h2>
+                    <p className="mt-0.5 text-xs text-[#6b7280] dark:text-[#9ca3af]">
+                      Observed 20 Nov 2026 · 09:05 · Verified by Dr. Neha Rao at Greenfield Medical Centre · NEWS2: 0 (Low Risk)
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[#eaf7f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#047857] dark:bg-[#12382a] dark:text-[#34d399]">
+                    Verified Observation
+                  </span>
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* HOSPITAL VISITS VIEW */}
+          {activeSection === 'hospital-visits' && (
+            <div className="flex flex-col gap-5">
+              <div>
+                <h1 className="text-3xl font-bold tracking-tight text-[#111827] dark:text-white">Hospital Visits</h1>
+                <p className="mt-1 text-sm text-[#4b5563] dark:text-[#9ca3af]">
+                  Released encounter summaries across your verified hospital links.
+                </p>
+              </div>
+              <section className="rounded-2xl border border-[#e5e9e7] bg-white p-6 dark:border-[#24332d] dark:bg-[#111917]">
+                <div className="divide-y divide-[#eef1ef] dark:divide-[#202d28]">
+                  {ENCOUNTER_SUMMARIES.map((enc) => (
+                    <div key={enc.id} className="py-4 first:pt-1 last:pb-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-[#111827] dark:text-white">{enc.hospitalName}</span>
+                          <span className="rounded-full bg-[#eaf7f0] px-2.5 py-0.5 text-[10px] font-semibold text-[#047857] dark:bg-[#12382a] dark:text-[#34d399]">
+                            {enc.status}
+                          </span>
+                        </div>
+                        <span className="text-xs text-[#6b7280] dark:text-[#9ca3af]">{enc.admittedAt}</span>
+                      </div>
+                      <div className="mt-1 text-xs text-[#6b7280] dark:text-[#9ca3af]">
+                        Attending Clinician: {enc.clinician} · Encounter ID: {enc.id}
+                      </div>
+                      <p className="mt-2 rounded-xl border border-[#eef1ef] bg-[#f7f9f8] p-3 text-xs text-[#4b5563] dark:border-[#24332d] dark:bg-[#16201d] dark:text-[#cbd5d0]">
+                        {enc.summary}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* DISCHARGE SUMMARIES VIEW */}
+          {activeSection === 'discharge-summaries' && (
+            <div className="flex flex-col gap-5">
+              <div>
+                <h1 className="text-3xl font-bold tracking-tight text-[#111827] dark:text-white">Discharge Summaries</h1>
+                <p className="mt-1 text-sm text-[#4b5563] dark:text-[#9ca3af]">
+                  Signed hospital discharge documents and follow-up care instructions.
+                </p>
+              </div>
+              <section className="rounded-2xl border border-[#e5e9e7] bg-white p-6 dark:border-[#24332d] dark:bg-[#111917]">
+                <div className="divide-y divide-[#eef1ef] dark:divide-[#202d28]">
+                  {MEDICAL_DOCUMENTS.filter((d) => d.category === 'Discharge Summaries').map((doc) => (
+                    <div key={doc.id} className="flex flex-wrap items-center justify-between gap-4 py-3.5 first:pt-1 last:pb-0">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-[#111827] dark:text-white">{doc.documentName}</span>
+                          <span className="rounded-full bg-[#eaf7f0] px-2 py-0.5 text-[10px] font-semibold text-[#047857] dark:bg-[#12382a] dark:text-[#34d399]">
+                            {doc.verificationStatus}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-xs text-[#6b7280] dark:text-[#9ca3af]">
+                          {doc.doctor} · {doc.hospitalName} · {doc.dateLabel}
+                        </div>
+                        <p className="mt-1 text-xs text-[#4b5563] dark:text-[#cbd5d0]">{doc.summary}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDoc(doc)}
+                        className="rounded-lg bg-[#059669] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#047857]">
+                        Open Summary
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* REFERRALS VIEW */}
+          {activeSection === 'referrals' && (
+            <div className="flex flex-col gap-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h1 className="text-3xl font-bold tracking-tight text-[#111827] dark:text-white">Referrals</h1>
+                  <p className="mt-1 text-sm text-[#4b5563] dark:text-[#9ca3af]">
+                    Inter-hospital referral grants and continuity-of-care sharing permissions.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setModalNotice('share')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white hover:bg-[#047857]">
+                  <ShareIcon className="h-3.5 w-3.5" />
+                  <span>Request Referral Share</span>
+                </button>
+              </div>
+              <section className="rounded-2xl border border-[#e5e9e7] bg-white p-6 dark:border-[#24332d] dark:bg-[#111917]">
+                <h2 className="text-sm font-bold text-[#111827] dark:text-white">Active &amp; Past Referral Grants</h2>
+                <div className="mt-3 divide-y divide-[#eef1ef] dark:divide-[#202d28]">
+                  {sharingGrants.map((grant) => (
+                    <div key={grant.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-1 last:pb-0">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-[#111827] dark:text-white">{grant.recipient}</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              grant.status === 'REVOKED'
+                                ? 'bg-[#f1f5f3] text-[#4b5563] dark:bg-[#1f2c27] dark:text-[#cbd5d0]'
+                                : 'bg-[#eaf7f0] text-[#047857] dark:bg-[#12382a] dark:text-[#34d399]'
+                            }`}>
+                            {grant.status}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[#6b7280] dark:text-[#9ca3af]">
+                          Purpose: {grant.purpose} · Scope: {grant.scope.join(', ')} · Expires {grant.expiresAt}
+                        </div>
+                      </div>
+                      {grant.status !== 'REVOKED' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSharingGrants((prev) =>
+                              prev.map((g) => (g.id === grant.id ? { ...g, status: 'REVOKED' } : g)),
+                            )
+                          }
+                          className="rounded-lg border border-[#d7deda] px-3 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#f3f5f4] dark:border-[#2a3b34] dark:text-[#cbd5d0]">
+                          Revoke
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* SETTINGS VIEW */}
+          {activeSection === 'settings' && (
+            <div className="flex flex-col gap-5">
+              <div>
+                <h1 className="text-3xl font-bold tracking-tight text-[#111827] dark:text-white">Settings</h1>
+                <p className="mt-1 text-sm text-[#4b5563] dark:text-[#9ca3af]">
+                  Manage display preferences, notification privacy, and portal account details.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <section className="rounded-2xl border border-[#e5e9e7] bg-white p-6 dark:border-[#24332d] dark:bg-[#111917]">
+                  <h2 className="text-sm font-bold text-[#111827] dark:text-white">Appearance</h2>
+                  <p className="mt-1 text-xs text-[#6b7280] dark:text-[#9ca3af]">
+                    Choose your preferred color theme for the patient portal.
+                  </p>
+                  <div className="mt-4 flex gap-2">
+                    {(['system', 'light', 'dark'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setThemeMode(mode)}
+                        className={`rounded-xl border px-4 py-2 text-xs font-semibold capitalize transition-colors ${
+                          themeMode === mode
+                            ? 'border-[#059669] bg-[#eaf7f0] text-[#047857] dark:bg-[#12382a] dark:text-[#34d399]'
+                            : 'border-[#d7deda] text-[#374151] dark:border-[#2a3b34] dark:text-[#cbd5d0]'
+                        }`}>
+                        {mode}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="rounded-2xl border border-[#e5e9e7] bg-white p-6 dark:border-[#24332d] dark:bg-[#111917]">
+                  <h2 className="text-sm font-bold text-[#111827] dark:text-white">Notification Privacy</h2>
+                  <p className="mt-1 text-xs text-[#6b7280] dark:text-[#9ca3af]">
+                    Keep lock-screen and email alerts generic so clinical details are never exposed.
+                  </p>
+                  <label className="mt-4 flex cursor-pointer items-center justify-between rounded-xl border border-[#eef1ef] p-3 dark:border-[#24332d]">
+                    <span className="text-xs font-medium text-[#111827] dark:text-white">
+                      Generic notifications only (recommended)
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={genericAlertsOnly}
+                      onChange={(e) => setGenericAlertsOnly(e.target.checked)}
+                      className="h-4 w-4 accent-[#059669]"
+                    />
+                  </label>
+                </section>
+              </div>
+            </div>
+          )}
+
+          {/* HELP & SUPPORT VIEW */}
+          {activeSection === 'help-support' && (
+            <div className="flex flex-col gap-5">
+              <div>
+                <h1 className="text-3xl font-bold tracking-tight text-[#111827] dark:text-white">Help &amp; Support</h1>
+                <p className="mt-1 text-sm text-[#4b5563] dark:text-[#9ca3af]">
+                  Portal guidance and support ticket requests for linking, corrections, or account recovery.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+                <section className="rounded-2xl border border-[#e5e9e7] bg-white p-6 lg:col-span-7 dark:border-[#24332d] dark:bg-[#111917]">
+                  <h2 className="text-sm font-bold text-[#111827] dark:text-white">Your Support Tickets</h2>
+                  <div className="mt-3 divide-y divide-[#eef1ef] dark:divide-[#202d28]">
+                    {supportTickets.map((t) => (
+                      <div key={t.id} className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0">
+                        <div>
+                          <div className="text-xs font-semibold text-[#111827] dark:text-white">{t.subject}</div>
+                          <div className="mt-0.5 text-[11px] text-[#6b7280] dark:text-[#9ca3af]">
+                            {t.id} · {t.category} · {t.createdAt}
+                          </div>
+                        </div>
+                        <span className="rounded-full bg-[#eaf7f0] px-2.5 py-0.5 text-[10px] font-semibold text-[#047857] dark:bg-[#12382a] dark:text-[#34d399]">
+                          {t.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="rounded-2xl border border-[#e5e9e7] bg-white p-6 lg:col-span-5 dark:border-[#24332d] dark:bg-[#111917]">
+                  <h2 className="text-sm font-bold text-[#111827] dark:text-white">Open a Support Ticket</h2>
+                  <form
+                    className="mt-3 flex flex-col gap-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!ticketSubject.trim()) return;
+                      setSupportTickets((prev) => [
+                        {
+                          id: `sup_0${prev.length + 1}`,
+                          subject: ticketSubject.trim(),
+                          category: ticketCategory,
+                          status: 'OPEN',
+                          createdAt: '20 Nov 2026',
+                        },
+                        ...prev,
+                      ]);
+                      setTicketSubject('');
+                    }}>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-[#6b7280]">Category</label>
+                      <select
+                        value={ticketCategory}
+                        onChange={(e) => setTicketCategory(e.target.value)}
+                        className="h-9 w-full rounded-xl border border-[#d7deda] bg-white px-3 text-xs text-[#111827] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-white">
+                        <option value="PORTAL_ACCESS">Portal Access &amp; Recovery</option>
+                        <option value="PORTAL_LINK">Hospital Record Linking</option>
+                        <option value="CORRECTION_HELP">Record Correction Help</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-[#6b7280]">Subject</label>
+                      <input
+                        type="text"
+                        required
+                        value={ticketSubject}
+                        onChange={(e) => setTicketSubject(e.target.value)}
+                        placeholder="Briefly describe your question..."
+                        className="h-9 w-full rounded-xl border border-[#d7deda] bg-white px-3 text-xs text-[#111827] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-white"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white hover:bg-[#047857]">
+                      Submit Ticket
+                    </button>
+                  </form>
+                </section>
               </div>
             </div>
           )}
@@ -879,6 +1662,10 @@ export function App() {
               </p>
             </section>
           )}
+
+          <footer className="mt-8 border-t border-[#e5e9e7] pt-4 text-xs text-[#6b7280] dark:border-[#24332d] dark:text-[#9ca3af]">
+            MediShield AI patient portal preview. Emergency care never depends on portal login. For urgent medical concerns, contact your local emergency service.
+          </footer>
         </main>
       </div>
 
@@ -886,7 +1673,10 @@ export function App() {
       {selectedDoc && (
         <div
           className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => setSelectedDoc(null)}>
+          onClick={() => {
+            setSelectedDoc(null);
+            setDownloadTicket(null);
+          }}>
           <div
             className="w-full max-w-md rounded-2xl border border-[#e5e9e7] bg-white p-6 shadow-xl dark:border-[#24332d] dark:bg-[#111917]"
             onClick={(e) => e.stopPropagation()}>
@@ -902,14 +1692,66 @@ export function App() {
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedDoc(null)}
+                onClick={() => {
+                  setSelectedDoc(null);
+                  setDownloadTicket(null);
+                }}
                 className="rounded-lg px-2 py-1 text-xs font-medium text-[#6b7280] hover:bg-[#f3f5f4]">
                 Close
               </button>
             </div>
-            <p className="mt-4 rounded-xl border border-[#eef1ef] bg-[#f7f9f8] p-4 text-xs leading-5 text-[#4b5563] dark:border-[#24332d] dark:bg-[#16201d] dark:text-[#cbd5d0]">
+
+            <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-[#6b7280] dark:text-[#9ca3af]">
+              <span>Release: {selectedDoc.releaseId ?? `rel_${selectedDoc.id.replace('doc-', '')}`}</span>
+              <span>·</span>
+              <span>Version: v{selectedDoc.sourceVersion ?? 1} (Signed Revision)</span>
+              <span>·</span>
+              <span>Source: {selectedDoc.source}</span>
+            </div>
+
+            <p className="mt-3 rounded-xl border border-[#eef1ef] bg-[#f7f9f8] p-4 text-xs leading-5 text-[#4b5563] dark:border-[#24332d] dark:bg-[#16201d] dark:text-[#cbd5d0]">
               {selectedDoc.summary}
             </p>
+
+            {downloadTicket?.releaseId === selectedDoc.id && (
+              <div className="mt-3 rounded-xl border border-[#cce9da] bg-[#eaf7f0] p-3 text-[11px] text-[#047857] dark:border-[#1c4b39] dark:bg-[#12382a] dark:text-[#34d399]">
+                <div className="font-semibold">Short-lived download ticket issued (expires in {downloadTicket.expiresIn}s)</div>
+                <div className="mt-0.5 font-mono text-[10px]">
+                  Ticket: {downloadTicket.ticket} · Gateway rechecks grant on fetch.
+                </div>
+              </div>
+            )}
+
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const targetDoc = selectedDoc;
+                  setSelectedDoc(null);
+                  setDownloadTicket(null);
+                  setCorrectionDescription('');
+                  setCorrectionModal({
+                    category: 'CLINICAL_RECORD',
+                    targetId: targetDoc.id,
+                    targetLabel: targetDoc.documentName,
+                  });
+                }}
+                className="rounded-lg border border-[#d7deda] px-3 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#f3f5f4] dark:border-[#2a3b34] dark:text-[#cbd5d0]">
+                Request Correction
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setDownloadTicket({
+                    releaseId: selectedDoc.id,
+                    ticket: `tk_${selectedDoc.id}_60s`,
+                    expiresIn: 60,
+                  })
+                }
+                className="rounded-lg bg-[#059669] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#047857]">
+                Download (60s Ticket)
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -948,30 +1790,259 @@ export function App() {
         </div>
       )}
 
-      {/* Upload / Share Preview Modal */}
+      {/* Upload / Share Modal */}
       {modalNotice && (
         <div
           className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
           onClick={() => setModalNotice(null)}>
           <div
-            className="w-full max-w-md rounded-2xl border border-[#e5e9e7] bg-white p-6 shadow-xl dark:border-[#24332d] dark:bg-[#111917]"
+            className="w-full max-w-lg rounded-2xl border border-[#e5e9e7] bg-white p-6 shadow-xl dark:border-[#24332d] dark:bg-[#111917]"
             onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-base font-bold text-[#111827] dark:text-white">
-              {modalNotice === 'upload' ? 'Upload Document (Preview)' : 'Share Records (Preview)'}
-            </h3>
-            <p className="mt-2 text-xs leading-5 text-[#6b7280] dark:text-[#9ca3af]">
-              {modalNotice === 'upload'
-                ? 'Document uploads are disabled in this synthetic demo portal.'
-                : 'External record sharing is disabled in this synthetic demo portal.'}
-            </p>
-            <div className="mt-4 flex justify-end">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#111827] dark:text-white">
+                {modalNotice === 'upload' ? 'Upload Document (Preview)' : 'Share Records & Consent'}
+              </h3>
               <button
                 type="button"
                 onClick={() => setModalNotice(null)}
-                className="rounded-lg bg-[#059669] px-4 py-2 text-xs font-semibold text-white">
+                className="rounded-lg px-2 py-1 text-xs font-medium text-[#6b7280] hover:bg-[#f3f5f4]">
                 Close
               </button>
             </div>
+
+            {modalNotice === 'upload' ? (
+              <div className="mt-3 flex flex-col gap-4">
+                <p className="text-xs leading-5 text-[#6b7280] dark:text-[#9ca3af]">
+                  Patient-uploaded documents enter <span className="font-semibold">PENDING_REVIEW</span> until verified by a clinician.
+                </p>
+
+                <div className="divide-y divide-[#eef1ef] rounded-xl border border-[#eef1ef] px-3 dark:divide-[#202d28] dark:border-[#24332d]">
+                  {uploadedDocs.map((doc) => (
+                    <div key={doc.id} className="flex items-center justify-between gap-3 py-2.5">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-[#111827] dark:text-white">{doc.title}</span>
+                          <span className="rounded-full bg-[#eaf7f0] px-2 py-0.5 text-[10px] font-semibold text-[#047857] dark:bg-[#12382a] dark:text-[#34d399]">
+                            {doc.status}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[#6b7280] dark:text-[#9ca3af]">
+                          {doc.category} · {doc.reportedHospitalName || 'External'} · v{doc.version}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <form
+                  className="flex flex-col gap-2.5 border-t border-[#eef1ef] pt-3 dark:border-[#24332d]"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!uploadTitle.trim()) return;
+                    setUploadedDocs((prev) => [
+                      {
+                        id: `up_0${prev.length + 1}`,
+                        title: uploadTitle.trim(),
+                        category: uploadCategory,
+                        reportedHospitalName: uploadHospital.trim() || 'External Clinic',
+                        documentDate: '2026-11-20',
+                        description: 'Submitted by patient for review.',
+                        status: 'PENDING_REVIEW',
+                        version: 1,
+                      },
+                      ...prev,
+                    ]);
+                    setUploadTitle('');
+                    setUploadHospital('');
+                  }}>
+                  <div className="text-xs font-semibold text-[#111827] dark:text-white">Submit External Document</div>
+                  <input
+                    type="text"
+                    required
+                    value={uploadTitle}
+                    onChange={(e) => setUploadTitle(e.target.value)}
+                    placeholder="Document title (e.g. Prior Lab Report)"
+                    className="h-9 rounded-xl border border-[#d7deda] bg-white px-3 text-xs text-[#111827] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-white"
+                  />
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <select
+                      value={uploadCategory}
+                      onChange={(e) => setUploadCategory(e.target.value as RecordCategory)}
+                      className="h-9 rounded-xl border border-[#d7deda] bg-white px-3 text-xs text-[#111827] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-white">
+                      {CATEGORY_TABS.filter((t) => t !== 'All Records').map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={uploadHospital}
+                      onChange={(e) => setUploadHospital(e.target.value)}
+                      placeholder="Source clinic / hospital"
+                      className="h-9 rounded-xl border border-[#d7deda] bg-white px-3 text-xs text-[#111827] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-white"
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-[#059669] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#047857]">
+                      Submit for Review
+                    </button>
+                  </div>
+                </form>
+              </div>
+            ) : (
+              <div className="mt-3 flex flex-col gap-4">
+                <p className="text-xs leading-5 text-[#6b7280] dark:text-[#9ca3af]">
+                  Withdrawal stops future sharing, downloads, and streams — it does not recall already downloaded copies or required retained records.
+                </p>
+
+                <div className="divide-y divide-[#eef1ef] rounded-xl border border-[#eef1ef] px-3 dark:divide-[#202d28] dark:border-[#24332d]">
+                  {sharingGrants.map((grant) => (
+                    <div key={grant.id} className="flex items-center justify-between gap-3 py-2.5">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-[#111827] dark:text-white">{grant.recipient}</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              grant.status === 'REVOKED'
+                                ? 'bg-[#f1f5f3] text-[#4b5563] dark:bg-[#1f2c27] dark:text-[#cbd5d0]'
+                                : 'bg-[#eaf7f0] text-[#047857] dark:bg-[#12382a] dark:text-[#34d399]'
+                            }`}>
+                            {grant.status}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[#6b7280] dark:text-[#9ca3af]">
+                          {grant.scope.join(', ')} · Expires {grant.expiresAt}
+                        </div>
+                      </div>
+                      {grant.status !== 'REVOKED' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSharingGrants((prev) =>
+                              prev.map((g) => (g.id === grant.id ? { ...g, status: 'REVOKED' } : g)),
+                            )
+                          }
+                          className="rounded-lg border border-[#d7deda] px-2.5 py-1 text-[11px] font-medium text-[#374151] hover:bg-[#f3f5f4] dark:border-[#2a3b34] dark:text-[#cbd5d0]">
+                          Revoke
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <form
+                  className="flex flex-col gap-2.5 border-t border-[#eef1ef] pt-3 dark:border-[#24332d]"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setSharingGrants((prev) => [
+                      {
+                        id: `grant_0${prev.length + 1}`,
+                        type: 'REFERRAL',
+                        status: 'PENDING',
+                        recipient: shareRecipient,
+                        scope: ['DISCHARGE_SUMMARY'],
+                        purpose: sharePurpose,
+                        expiresAt: '31 Dec 2026',
+                        version: 1,
+                      },
+                      ...prev,
+                    ]);
+                  }}>
+                  <div className="text-xs font-semibold text-[#111827] dark:text-white">Request New Hospital Share</div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <select
+                      value={shareRecipient}
+                      onChange={(e) => setShareRecipient(e.target.value)}
+                      className="h-9 rounded-xl border border-[#d7deda] bg-white px-3 text-xs text-[#111827] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-white">
+                      {HOSPITALS.map((h) => (
+                        <option key={h.id} value={h.name}>
+                          {h.name}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={sharePurpose}
+                      onChange={(e) => setSharePurpose(e.target.value)}
+                      className="h-9 rounded-xl border border-[#d7deda] bg-white px-3 text-xs text-[#111827] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-white">
+                      <option value="CONTINUITY_OF_CARE">Continuity of Care</option>
+                      <option value="SPECIALIST_REFERRAL">Specialist Referral</option>
+                    </select>
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-[#059669] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#047857]">
+                      Submit Share Request
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Correction Request Modal (M04A.16) */}
+      {correctionModal && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setCorrectionModal(null)}>
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#e5e9e7] bg-white p-6 shadow-xl dark:border-[#24332d] dark:bg-[#111917]"
+            onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-bold text-[#111827] dark:text-white">Request Record Correction</h3>
+            <p className="mt-1 text-xs text-[#6b7280] dark:text-[#9ca3af]">
+              Target: {correctionModal.targetLabel} ({correctionModal.category})
+            </p>
+            <p className="mt-2 text-[11px] leading-4 text-[#6b7280] dark:text-[#9ca3af]">
+              Reviewers use versioned amendments — signed clinical records are never destructively overwritten.
+            </p>
+            <form
+              className="mt-3 flex flex-col gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!correctionDescription.trim()) return;
+                setCorrectionRequests((prev) => [
+                  {
+                    id: `cor_0${prev.length + 1}`,
+                    category: correctionModal.category,
+                    targetId: correctionModal.targetId,
+                    targetLabel: correctionModal.targetLabel,
+                    description: correctionDescription.trim(),
+                    status: 'OPEN',
+                    version: 1,
+                    createdAt: '20 Nov 2026',
+                  },
+                  ...prev,
+                ]);
+                setCorrectionModal(null);
+                setCorrectionDescription('');
+              }}>
+              <textarea
+                rows={3}
+                required
+                value={correctionDescription}
+                onChange={(e) => setCorrectionDescription(e.target.value)}
+                placeholder="Describe the demographic or record detail to review..."
+                className="w-full rounded-xl border border-[#d7deda] bg-white p-3 text-xs text-[#111827] outline-none focus:border-[#059669] dark:border-[#2a3b34] dark:bg-[#141e1b] dark:text-white"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCorrectionModal(null)}
+                  className="rounded-lg border border-[#d7deda] px-3 py-1.5 text-xs font-medium text-[#374151] dark:border-[#2a3b34] dark:text-[#cbd5d0]">
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#059669] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#047857]">
+                  Submit Request
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
