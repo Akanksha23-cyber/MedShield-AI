@@ -4,14 +4,10 @@
   "private": true,
   "packageManager": "pnpm@12.23.0",
   "scripts": {
-    "start": "pnpm --filter @medishield/mobile run start",
-    "reset-project": "pnpm --filter @medishield/mobile run reset-project",
-    "android": "pnpm --filter @medishield/mobile run android",
-    "ios": "pnpm --filter @medishield/mobile run ios",
-    "web": "pnpm --filter @medishield/mobile run web",
-    "lint": "pnpm --filter @medishield/mobile run lint"
-  },
-  "devDependencies": {
-    "@types/react": "~19.3.0"
+    "dev": "pnpm --filter @medishield/web run dev",
+    "start": "pnpm --filter @medishield/web run dev",
+    "build": "pnpm --filter @medishield/web run build",
+    "preview": "pnpm --filter @medishield/web run preview",
+    "typecheck": "pnpm --filter @medishield/web run typecheck"
   }
 }
