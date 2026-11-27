@@ -2,7 +2,7 @@
   "name": "medishield-ai",
   "version": "1.0.0",
   "private": true,
-  "packageManager": "pnpm@11.13.0",
+  "packageManager": "pnpm@12.23.0",
   "scripts": {
     "start": "pnpm --filter @medishield/mobile run start",
     "reset-project": "pnpm --filter @medishield/mobile run reset-project",

@@ -26,7 +26,8 @@ export function HeroSection() {
             {hero.description}
           </p>
           <div className="mt-7 flex flex-wrap gap-3 max-[450px]:[&>*]:flex-[1_1_11rem]">
-            <PublicLink href="/register-hospital" className={primaryButton}>Register Your Hospital</PublicLink>
+            <PublicLink href="/workspace" className={primaryButton}>Launch Interactive Workspace</PublicLink>
+            <PublicLink href="/register-hospital" className={secondaryButton}>Register Hospital</PublicLink>
             <a className={secondaryButton} href="#features">
               Explore Features
             </a>

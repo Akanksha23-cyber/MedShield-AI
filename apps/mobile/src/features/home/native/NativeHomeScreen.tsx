@@ -45,6 +45,8 @@ export function NativeHomeScreen() {
           onExplore={() => scroll.current?.scrollTo({ y: Math.max(0, featuresOffset.current - 16), animated: true })}
         />
 
+        <HomeButton label="Launch Interactive Workspace" onPress={() => router.push('/workspace')} />
+
         <NativeAboutSection />
 
         <NativeSection label="The problem" title="Every Gap in Care Matters">

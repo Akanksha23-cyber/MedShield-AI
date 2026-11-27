@@ -51,6 +51,7 @@ export function Navbar({ sectionBase, theme, onThemeChange }: NavbarProps) {
             </select>
           </label>
           <div className="hidden items-center gap-1.5 min-[1073px]:flex">
+            <PublicLink href="/workspace" className="inline-flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-semibold text-primary no-underline hover:bg-accent">Workspace</PublicLink>
             <PublicLink href="/login" className="inline-flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-semibold text-ink no-underline hover:bg-subtle">Log In</PublicLink>
             <PublicLink href="/register-hospital" className={primaryButton}>Register Hospital</PublicLink>
           </div>
@@ -68,8 +69,9 @@ export function Navbar({ sectionBase, theme, onThemeChange }: NavbarProps) {
       <nav className={`${container} ${menuOpen ? 'grid' : 'hidden'} pb-4 pt-1 min-[1073px]:hidden [&>a]:border-t [&>a]:border-border [&>a]:py-2.5`} id="mobile-home-navigation" aria-label="Mobile navigation" hidden={!menuOpen}>
         {links}
         <div className="mt-2 flex flex-wrap gap-2">
+          <PublicLink href="/workspace" className={primaryButton} onClick={() => setMenuOpen(false)}>Launch Workspace</PublicLink>
           <PublicLink href="/login" className={secondaryButton} onClick={() => setMenuOpen(false)}>Log In</PublicLink>
-          <PublicLink href="/register-hospital" className={primaryButton} onClick={() => setMenuOpen(false)}>Register Hospital</PublicLink>
+          <PublicLink href="/register-hospital" className={secondaryButton} onClick={() => setMenuOpen(false)}>Register Hospital</PublicLink>
         </div>
       </nav>
     </header>
